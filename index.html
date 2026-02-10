@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Stopwatch</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+     background: linear-gradient(135deg, #020617, #0f172a);
+      font-family: "Segoe UI", sans-serif;
+      color: #fff;
+    }
+
+    .app {
+       background: rgba(2, 6, 23, 0.9);
+      padding: 30px;
+      border-radius: 15px;
+      width: 280px;
+      text-align: center;
+      box-shadow: 0 0 20px rgba(0,0,0,0.5);
+    }
+
+    h1 {
+      margin-bottom: 20px;
+      font-size: 22px;
+    }
+
+    .time {
+      font-size: 36px;
+      margin: 20px 0;
+      letter-spacing: 2px;
+    }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      font-size: 16px;
+      margin-top: 10px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.15s;
+    }
+
+    .start {
+      background: #22c55e;
+      color: #000;
+    }
+
+    .stop {
+      background: #ef4444;
+      color: #fff;
+    }
+
+    .reset {
+      background: #38bdf8;
+      color: #000;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app">
+    <h1>Stopwatch</h1>
+    <div class="time" id="display">00:00:00</div>
+
+    <button class="start" onclick="start()">Start</button>
+    <button class="stop" onclick="stop()">Stop</button>
+    <button class="reset" onclick="reset()">Reset</button>
+  </div>
+
+<script>
+  let startTime = 0;
+  let elapsedTime = 0;
+  let timerInterval = null;
+
+  function timeFormat(ms) {
+    let totalSeconds = Math.floor(ms / 1000);
+    let hours = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
+    let minutes = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
+    let seconds = String(totalSeconds % 60).padStart(2, '0');
+    return `${hours}:${minutes}:${seconds}`;
+  }
+
+  function start() {
+    if (timerInterval) return;
+
+    startTime = Date.now() - elapsedTime;
+    timerInterval = setInterval(() => {
+      elapsedTime = Date.now() - startTime;
+      document.getElementById("display").textContent = timeFormat(elapsedTime);
+    }, 1000);
+  }
+
+  function stop() {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+
+  function reset() {
+    stop();
+    elapsedTime = 0;
+    document.getElementById("display").textContent = "00:00:00";
+  }
+   if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("service-worker.js");
+  }
+</script>
+
+</body>
+</html>
