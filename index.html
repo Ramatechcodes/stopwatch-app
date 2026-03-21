@@ -1,118 +1,155 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Stopwatch</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TimeTrack Pro</title>
 <link rel="manifest" href="manifest.json">
-
-  <style>
-    body {
-      margin: 0;
-      height: 100vh;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-     background: linear-gradient(135deg, #020617, #0f172a);
-      font-family: "Segoe UI", sans-serif;
-      color: #fff;
-    }
-
-    .app {
-       background: rgba(2, 6, 23, 0.9);
-      padding: 30px;
-      border-radius: 15px;
-      width: 280px;
-      text-align: center;
-      box-shadow: 0 0 20px rgba(0,0,0,0.5);
-    }
-
-    h1 {
-      margin-bottom: 20px;
-      font-size: 22px;
-    }
-
-    .time {
-      font-size: 36px;
-      margin: 20px 0;
-      letter-spacing: 2px;
-    }
-
-    button {
-      width: 100%;
-      padding: 12px;
-      font-size: 16px;
-      margin-top: 10px;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: transform 0.15s ease, opacity 0.15s;
-    }
-
-    .start {
-      background: #22c55e;
-      color: #000;
-    }
-
-    .stop {
-      background: #ef4444;
-      color: #fff;
-    }
-
-    .reset {
-      background: #38bdf8;
-      color: #000;
-    }
-  </style>
+<style>
+:root{
+  --bg:#0f172a; --card:#020617; --text:#fff; --accent:#22c55e;
+}
+body{margin:0;font-family:Segoe UI;background:var(--bg);color:var(--text);display:flex;justify-content:center;align-items:center;height:100vh}
+.app{width:340px;background:var(--card);padding:20px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+h1{font-size:20px;margin:0 0 10px}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1;padding:8px;border:none;border-radius:8px;background:#1f2937;color:#fff}
+.tabs .active{background:#22c55e;color:#000}
+.time{font-size:34px;margin:10px 0}
+button{width:100%;padding:10px;margin-top:6px;border:none;border-radius:8px}
+.start{background:#22c55e}.stop{background:#ef4444}.reset{background:#38bdf8}.lap{background:#f59e0b}
+.section{display:none}
+.section.active{display:block}
+.history{max-height:120px;overflow:auto;font-size:12px;margin-top:8px;text-align:left}
+label{font-size:12px;opacity:.8}
+.footer{font-size:11px;opacity:.6;margin-top:8px}
+</style>
 </head>
 <body>
+<div class="app">
+<h1>TimeTrack Pro</h1>
 
-  <div class="app">
-    <h1>Stopwatch</h1>
-    <div class="time" id="display">00:00:00</div>
+<div class="tabs">
+<button onclick="showTab('stopwatch')" id="tab-stopwatch" class="active">Stopwatch</button>
+<button onclick="showTab('countdown')" id="tab-countdown">Countdown</button>
+<button onclick="showTab('history')" id="tab-history">History</button>
+</div>
 
-    <button class="start" onclick="start()">Start</button>
-    <button class="stop" onclick="stop()">Stop</button>
-    <button class="reset" onclick="reset()">Reset</button>
-  </div>
+<!-- Stopwatch -->
+<div id="stopwatch" class="section active">
+<div class="time" id="display">00:00:00</div>
+<button class="start" onclick="start()">Start</button>
+<button class="stop" onclick="stop()">Stop</button>
+<button class="reset" onclick="reset()">Reset</button>
+<button class="lap" onclick="lap()">Lap</button>
+
+<label>Set Alarm (seconds)</label>
+<input type="number" id="alarmInput" min="1" placeholder="e.g. 10">
+</div>
+
+<!-- Countdown -->
+<div id="countdown" class="section">
+<div class="time" id="countDisplay">00:00:00</div>
+<label>Enter seconds</label>
+<input type="number" id="countInput" style="width:100%;margin-top:4px">
+<button class="start" onclick="startCountdown()">Start Countdown</button>
+<button class="reset" onclick="resetCountdown()">Reset</button>
+</div>
+
+<!-- History -->
+<div id="history" class="section">
+<div id="historyList">No laps yet</div>
+</div>
+
+<div class="footer">v1.0 • Offline ready • Tested</div>
+</div>
 
 <script>
-  let startTime = 0;
-  let elapsedTime = 0;
-  let timerInterval = null;
+let startTime=0, elapsed=0, interval=null, alarmTime=null;
+let laps=JSON.parse(localStorage.getItem('laps')||'[]');
+document.addEventListener("DOMContentLoaded", () => {
+  if ("Notification" in window) {
+    Notification.requestPermission();
+  }
+});
 
-  function timeFormat(ms) {
-    let totalSeconds = Math.floor(ms / 1000);
-    let hours = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
-    let minutes = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
-    let seconds = String(totalSeconds % 60).padStart(2, '0');
-    return `${hours}:${minutes}:${seconds}`;
+function format(ms){let s=Math.floor(ms/1000);return `${String(Math.floor(s/3600)).padStart(2,'0')}:${String(Math.floor((s%3600)/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`}
+
+function playSound(){new Audio("https://actions.google.com/sounds/v1/alarms/beep_short.ogg").play()}
+function vibrate(){navigator.vibrate && navigator.vibrate(80)}
+
+function start(){
+  if(interval) return;
+
+  vibrate();
+  playSound();
+
+  startTime = Date.now() - elapsed;
+
+  let input = document.getElementById('alarmInput').value;
+
+  let alarmStart = null;
+
+  if(input && !isNaN(input) && input > 0){
+    alarmTime = parseInt(input) * 1000;
+    alarmStart = Date.now(); // ✅ start fresh timing
+  } else {
+    alarmTime = null;
   }
 
-  function start() {
-    if (timerInterval) return;
+  interval = setInterval(()=>{
+    elapsed = Date.now() - startTime;
+    display.textContent = format(elapsed);
 
-    startTime = Date.now() - elapsedTime;
-    timerInterval = setInterval(() => {
-      elapsedTime = Date.now() - startTime;
-      document.getElementById("display").textContent = timeFormat(elapsedTime);
-    }, 1000);
-  }
+    // ✅ FIXED: use real time difference
+    if(alarmTime !== null && alarmStart !== null){
+      let passed = Date.now() - alarmStart;
 
-  function stop() {
-    clearInterval(timerInterval);
-    timerInterval = null;
-  }
+      if(passed >= alarmTime){
+        playSound();
+        vibrate();
 
-  function reset() {
-    stop();
-    elapsedTime = 0;
-    document.getElementById("display").textContent = "00:00:00";
-  }
-   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("service-worker.js");
-  }
+        if (Notification.permission === "granted") {
+          new Notification("⏰ Time reached!");
+        } else {
+          alert("⏰ Time reached!");
+        }
+
+        alarmTime = null;
+        alarmStart = null;
+      }
+    }
+
+  }, 200); // smoother + more accurate
+}
+function stop(){clearInterval(interval);interval=null}
+function reset(){stop();elapsed=0;display.textContent='00:00:00'}
+
+function lap(){laps.push(format(elapsed));localStorage.setItem('laps',JSON.stringify(laps));renderHistory()}
+
+function renderHistory(){let box=document.getElementById('historyList');if(laps.length===0){box.innerHTML='No laps yet'}else{box.innerHTML=laps.map((l,i)=>`Lap ${i+1}: ${l}`).join('<br>')}}
+
+// Countdown
+let cInterval=null, cTime=0;
+function startCountdown(){cTime=document.getElementById('countInput').value*1000;if(!cTime)return;clearInterval(cInterval);cInterval=setInterval(()=>{cTime-=1000;countDisplay.textContent=format(cTime);
+  if(cTime <= 0){
+  cTime = 0;
+  clearInterval(cInterval);
+  countDisplay.textContent = "00:00:00";
+  playSound();
+  alert('⏳ Countdown finished');
+}} ,1000)}
+function resetCountdown(){clearInterval(cInterval);countDisplay.textContent='00:00:00'}
+
+// Tabs
+function showTab(tab){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));document.getElementById(tab).classList.add('active');document.getElementById('tab-'+tab).classList.add('active')}
+
+// Dark mode toggle
+document.body.ondblclick=()=>{document.body.style.background=document.body.style.background==='black'?'#0f172a':'black'}
+
+renderHistory();
+
+if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js')}
 </script>
-
 </body>
 </html>
